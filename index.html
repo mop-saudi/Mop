@@ -532,12 +532,8 @@
                 `).join('');
             }
 
-            document.getElementById('subTotal').const discounted = (total * 0.8).toFixed(2);
-  document.getElementById('finalTotal').innerHTML = `
-    <div style="text-decoration: line-through; opacity: 0.7; font-size: 0.9em;">${total.toFixed(2)} ريال</div>
-    <div>خصم 20%: <strong>${discounted} ريال</strong></div>
-  `;
-            document.getElementById('finalTotal').
+            document.getElementById('subTotal').innerText = `${total} ${isAr ? 'ريال' : 'SAR'}`;
+            document.getElementById('finalTotal').innerText = total;
 
             const alertBox = document.getElementById('minOrderAlert');
             if (total > 0 && total < MIN_ORDER) {
