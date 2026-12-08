@@ -286,9 +286,13 @@
 
                     <!-- Subtotal & Total -->
                     <div class="border-t border-slate-800 pt-3.5 mt-4 space-y-2">
-                        <div class="flex justify-between text-slate-400 text-xs">
+                        <div class="flex justify-between items-center text-slate-400 text-xs">
                             <span id="labelSubtotal">المجموع الفرعي:</span>
-                            <span id="subTotal" class="font-bold text-white">0 ريال</span>
+                            <div class="flex items-center gap-2">
+                                <span id="oldPrice" class="line-through text-slate-500 hidden">0 ريال</span>
+                                <span id="discountBadge" class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full text-[11px] font-extrabold hidden">خصم 20%</span>
+                                <span id="subTotal" class="font-bold text-white">0 ريال</span>
+                            </div>
                         </div>
                         <div class="flex justify-between items-center pt-2 border-t border-slate-800/80">
                             <span class="font-extrabold text-white text-sm" id="labelFinalTotal">الإجمالي النهائي:</span>
@@ -342,6 +346,7 @@
             sofaLQty: 299
         };
         const MIN_ORDER = 200;
+        const DISCOUNT_RATE = 0.20;
 
         function showToast(message, isError = false) {
             const toast = document.getElementById('toast');
@@ -375,6 +380,174 @@
             val = Math.max(0, Math.min(max, val + delta));
             input.value = val;
             calculateTotal();
+        }
+
+        function getSummaryData() {
+            const currency = currentLang === 'ar' ? 'ريال' : 'SAR';
+            const items = [];
+            let originalTotal = 0;
+
+            const isApt = document.getElementById('fullApartment').checked;
+            const carpet = parseInt(document.getElementById('carpetMeters').value) || 0;
+            const sofaConn = parseInt(document.getElementById('sofaConnectedMeters').value) || 0;
+            const sofaSingle = parseInt(document.getElementById('sofaSingleQty').value) || 0;
+            const sofaMed = parseInt(document.getElementById('sofaMediumQty').value) || 0;
+            const sofaL = parseInt(document.getElementById('sofaLQty').value) || 0;
+
+            if (isApt) {
+                const cost = PRICES.fullApartment;
+                originalTotal += cost;
+                items.push({
+                    name: currentLang === 'ar' ? 'تنظيف الشقة بالكامل' : 'Full Apartment Cleaning',
+                    detail: currentLang === 'ar' ? 'شقة' : 'Apt',
+                    cost
+                });
+            }
+            if (carpet > 0) {
+                const cost = carpet * PRICES.carpetMeters;
+                originalTotal += cost;
+                items.push({
+                    name: currentLang === 'ar' ? 'تنظيف الفرشة / السجاد' : 'Carpet / Rug Cleaning',
+                    detail: `${carpet} ${currentLang === 'ar' ? 'م²' : 'm²'}`,
+                    cost
+                });
+            }
+            if (sofaConn > 0) {
+                const cost = sofaConn * PRICES.sofaConnectedMeters;
+                originalTotal += cost;
+                items.push({
+                    name: currentLang === 'ar' ? 'تنظيف كنب متصل' : 'Connected Sofa Cleaning',
+                    detail: `${sofaConn} ${currentLang === 'ar' ? 'متر' : 'm'}`,
+                    cost
+                });
+            }
+            if (sofaSingle > 0) {
+                const cost = sofaSingle * PRICES.sofaSingleQty;
+                originalTotal += cost;
+                items.push({
+                    name: currentLang === 'ar' ? 'تنظيف كنب فردي' : 'Single Sofa Cleaning',
+                    detail: `×${sofaSingle}`,
+                    cost
+                });
+            }
+            if (sofaMed > 0) {
+                const cost = sofaMed * PRICES.sofaMediumQty;
+                originalTotal += cost;
+                items.push({
+                    name: currentLang === 'ar' ? 'كنب واحد (من 2 إلى 3 أشخاص)' : 'Single Sofa (2-3 Persons)',
+                    detail: `×${sofaMed}`,
+                    cost
+                });
+            }
+            if (sofaL > 0) {
+                const cost = sofaL * PRICES.sofaLQty;
+                originalTotal += cost;
+                items.push({
+                    name: currentLang === 'ar' ? 'طقم كنب أو كنب حرف L' : 'Sofa Set or L-Shape Sofa',
+                    detail: `×${sofaL}`,
+                    cost
+                });
+            }
+
+            const discountedTotal = originalTotal * (1 - DISCOUNT_RATE);
+            return { items, originalTotal, discountedTotal, currency };
+        }
+
+        function calculateTotal() {
+            const { items, originalTotal, discountedTotal, currency } = getSummaryData();
+            const itemsSummary = document.getElementById('itemsSummary');
+            const oldPriceEl = document.getElementById('oldPrice');
+            const badgeEl = document.getElementById('discountBadge');
+            const subTotalEl = document.getElementById('subTotal');
+            const finalTotalEl = document.getElementById('finalTotal');
+            const alertEl = document.getElementById('minOrderAlert');
+
+            if (items.length === 0) {
+                itemsSummary.innerHTML = `<p class="text-slate-400 text-xs text-center py-10" id="emptyText">${currentLang === 'ar' ? 'لم يتم اختيار أي خدمات بعد' : 'No services selected yet'}</p>`;
+                oldPriceEl.classList.add('hidden');
+                badgeEl.classList.add('hidden');
+                subTotalEl.innerText = `0 ${currency}`;
+                finalTotalEl.innerText = '0';
+                alertEl.classList.add('hidden');
+                return;
+            }
+
+            itemsSummary.innerHTML = items.map(item => `
+                <div class="flex justify-between items-center text-xs bg-slate-800/70 px-3 py-2 rounded-lg border border-slate-700/60">
+                    <div>
+                        <span class="font-bold text-slate-100">${item.name}</span>
+                        <span class="text-slate-400 mr-1">(${item.detail})</span>
+                    </div>
+                    <span class="font-extrabold text-mop-sky">${item.cost} ${currency}</span>
+                </div>
+            `).join('');
+
+            oldPriceEl.innerText = `${Number(originalTotal.toFixed(2))} ${currency}`;
+            oldPriceEl.classList.remove('hidden');
+
+            badgeEl.innerText = currentLang === 'ar' ? 'خصم 20%' : '20% OFF';
+            badgeEl.classList.remove('hidden');
+
+            const formattedDiscounted = Number(discountedTotal.toFixed(2));
+            subTotalEl.innerText = `${formattedDiscounted} ${currency}`;
+            finalTotalEl.innerText = formattedDiscounted;
+
+            if (discountedTotal < MIN_ORDER) {
+                alertEl.classList.remove('hidden');
+                document.getElementById('minAlertText').innerHTML = currentLang === 'ar'
+                    ? `<span class="font-bold">تنبيه:</span> الحد الأدنى للطلب هو <span class="font-bold underline">${MIN_ORDER} ريال</span>.`
+                    : `<span class="font-bold">Notice:</span> Minimum order is <span class="font-bold underline">${MIN_ORDER} SAR</span>.`;
+            } else {
+                alertEl.classList.add('hidden');
+            }
+        }
+
+        function buildSummaryText() {
+            const { items, originalTotal, discountedTotal, currency } = getSummaryData();
+            if (items.length === 0) return '';
+
+            const header = currentLang === 'ar'
+                ? 'مرحباً موب MOP، أود الاستفسار وحجز خدمة التنظيف التالية:\n'
+                : 'Hello MOP Cleaning, I would like to inquire and book:\n';
+
+            const lines = items.map(i => `• ${i.name} (${i.detail}): ${i.cost} ${currency}`).join('\n');
+            const beforeText = currentLang === 'ar' ? 'السعر قبل الخصم' : 'Before Discount';
+            const afterText = currentLang === 'ar' ? 'السعر بعد خصم 20%' : 'After 20% Discount';
+
+            return `${header}\n${lines}\n\n${beforeText}: ${Number(originalTotal.toFixed(2))} ${currency}\n${afterText}: ${Number(discountedTotal.toFixed(2))} ${currency}`;
+        }
+
+        function handleWhatsappClick(event) {
+            const { items } = getSummaryData();
+            if (items.length === 0) {
+                event.preventDefault();
+                showToast(currentLang === 'ar' ? 'اختر خدمة واحدة على الأقل أولاً' : 'Please select at least one service first', true);
+                return false;
+            }
+            const text = encodeURIComponent(buildSummaryText());
+            const link = document.getElementById('btnWhatsappLink');
+            link.href = `https://api.whatsapp.com/send?phone=966552161649&text=${text}`;
+            return true;
+        }
+
+        function copySummary() {
+            const text = buildSummaryText();
+            if (!text) {
+                showToast(currentLang === 'ar' ? 'لا يوجد ملخص لنسخه' : 'Nothing to copy', true);
+                return;
+            }
+            navigator.clipboard.writeText(text).then(() => {
+                showToast(currentLang === 'ar' ? 'تم نسخ ملخص التسعير بنجاح!' : 'Summary copied!');
+            });
+        }
+
+        function resetAll() {
+            document.getElementById('fullApartment').checked = false;
+            ['carpetMeters', 'sofaConnectedMeters', 'sofaSingleQty', 'sofaMediumQty', 'sofaLQty'].forEach(id => {
+                document.getElementById(id).value = 0;
+            });
+            calculateTotal();
+            showToast(currentLang === 'ar' ? 'تمت إعادة الضبط' : 'Reset complete');
         }
 
         function toggleLanguage() {
@@ -472,164 +645,10 @@
                 document.getElementById('locationText').innerText = 'مدينة الرياض';
                 document.getElementById('minOrderTitle').innerText = 'الحد الأدنى للطلب';
             }
+
             calculateTotal();
         }
 
-        function calculateTotal() {
-            const isFullApartment = document.getElementById('fullApartment').checked;
-            const carpetMeters = parseInt(document.getElementById('carpetMeters').value) || 0;
-            const sofaConnectedMeters = parseInt(document.getElementById('sofaConnectedMeters').value) || 0;
-            const sofaSingleQty = parseInt(document.getElementById('sofaSingleQty').value) || 0;
-            const sofaMediumQty = parseInt(document.getElementById('sofaMediumQty').value) || 0;
-            const sofaLQty = parseInt(document.getElementById('sofaLQty').value) || 0;
-
-            let items = [];
-            let total = 0;
-            const isAr = currentLang === 'ar';
-
-            if (isFullApartment) {
-                total += PRICES.fullApartment;
-                items.push({ name: isAr ? 'تنظيف الشقة بالكامل' : 'Full Apartment Cleaning', detail: isAr ? 'شقة واحدة' : '1 Apartment', cost: PRICES.fullApartment });
-            }
-            if (carpetMeters > 0) {
-                const cost = carpetMeters * PRICES.carpetMeters;
-                total += cost;
-                items.push({ name: isAr ? 'تنظيف فرشة/سجاد' : 'Carpet Cleaning', detail: `${carpetMeters} m² × ${PRICES.carpetMeters}`, cost: cost });
-            }
-            if (sofaConnectedMeters > 0) {
-                const cost = sofaConnectedMeters * PRICES.sofaConnectedMeters;
-                total += cost;
-                items.push({ name: isAr ? 'تنظيف كنب متصل' : 'Connected Sofa', detail: `${sofaConnectedMeters} m × ${PRICES.sofaConnectedMeters}`, cost: cost });
-            }
-            if (sofaSingleQty > 0) {
-                const cost = sofaSingleQty * PRICES.sofaSingleQty;
-                total += cost;
-                items.push({ name: isAr ? 'تنظيف كنب فردي' : 'Single Sofa', detail: `${sofaSingleQty} × ${PRICES.sofaSingleQty}`, cost: cost });
-            }
-            if (sofaMediumQty > 0) {
-                const cost = sofaMediumQty * PRICES.sofaMediumQty;
-                total += cost;
-                items.push({ name: isAr ? 'كنب (2-3 أشخاص)' : 'Sofa (2-3 Persons)', detail: `${sofaMediumQty} × ${PRICES.sofaMediumQty}`, cost: cost });
-            }
-            if (sofaLQty > 0) {
-                const cost = sofaLQty * PRICES.sofaLQty;
-                total += cost;
-                items.push({ name: isAr ? 'طقم كنب / حرف L' : 'Sofa Set / L-Shape', detail: `${sofaLQty} × ${PRICES.sofaLQty}`, cost: cost });
-            }
-
-            const summaryContainer = document.getElementById('itemsSummary');
-            if (items.length === 0) {
-                summaryContainer.innerHTML = `<p class="text-slate-400 text-xs text-center py-10" id="emptyText">${isAr ? 'لم يتم اختيار أي خدمات بعد' : 'No services selected yet'}</p>`;
-            } else {
-                summaryContainer.innerHTML = items.map(item => `
-                    <div class="flex justify-between items-center text-xs bg-slate-800/80 p-2.5 rounded-xl border border-slate-700/60">
-                        <div>
-                            <p class="font-bold text-slate-200">${item.name}</p>
-                            <p class="text-[10px] text-slate-400 mt-0.5">${item.detail}</p>
-                        </div>
-                        <span class="font-extrabold text-mop-sky">${item.cost} ${isAr ? 'ريال' : 'SAR'}</span>
-                    </div>
-                `).join('');
-            }
-
-            document.getElementById('subTotal').innerText = `${total} ${isAr ? 'ريال' : 'SAR'}`;
-            document.getElementById('finalTotal').innerText = total;
-
-            const alertBox = document.getElementById('minOrderAlert');
-            if (total > 0 && total < MIN_ORDER) {
-                const rem = MIN_ORDER - total;
-                document.getElementById('minAlertText').innerHTML = isAr 
-                    ? `<span class="font-bold">تنبيه:</span> الحد الأدنى للطلب هو <span class="font-bold underline">200 ريال</span> (متبقي ${rem} ريال).`
-                    : `<span class="font-bold">Alert:</span> Minimum order is <span class="font-bold underline">200 SAR</span> (${rem} SAR remaining).`;
-                alertBox.classList.remove('hidden');
-            } else {
-                alertBox.classList.add('hidden');
-            }
-
-            // تحديث رابط الواتساب المباشر بالخلفية تلقائياً
-            updateWhatsappHref();
-        }
-
-        function resetAll() {
-            document.getElementById('fullApartment').checked = false;
-            document.getElementById('carpetMeters').value = 0;
-            document.getElementById('sofaConnectedMeters').value = 0;
-            document.getElementById('sofaSingleQty').value = 0;
-            document.getElementById('sofaMediumQty').value = 0;
-            document.getElementById('sofaLQty').value = 0;
-            calculateTotal();
-        }
-
-        function generateTextSummary() {
-            let details = [];
-            let total = 0;
-
-            if (document.getElementById('fullApartment').checked) { details.push(`• تنظيف الشقة بالكامل: 799 ريال`); total += 799; }
-            let cm = parseInt(document.getElementById('carpetMeters').value) || 0;
-            if (cm > 0) { details.push(`• تنظيف فرشة/سجاد (${cm} م²): ${cm * 9} ريال`); total += cm * 9; }
-            let sc = parseInt(document.getElementById('sofaConnectedMeters').value) || 0;
-            if (sc > 0) { details.push(`• تنظيف كنب متصل (${sc} متر): ${sc * 40} ريال`); total += sc * 40; }
-            let ss = parseInt(document.getElementById('sofaSingleQty').value) || 0;
-            if (ss > 0) { details.push(`• تنظيف كنب فردي (${ss} قطعة): ${ss * 49} ريال`); total += ss * 49; }
-            let sm = parseInt(document.getElementById('sofaMediumQty').value) || 0;
-            if (sm > 0) { details.push(`• كنب (2-3 أشخاص): 149 ريال`); total += 149; }
-            let sl = parseInt(document.getElementById('sofaLQty').value) || 0;
-            if (sl > 0) { details.push(`• طقم كنب أو كنب حرف L (${sl} طقم): ${sl * 299} ريال`); total += sl * 299; }
-
-            if (details.length === 0) return null;
-            let headerText = currentLang === 'ar' 
-                ? `مرحباً موب MOP، أود الاستفسار وحجز خدمة التنظيف التالية:` 
-                : `Hello MOP, I would like to inquire and book the following cleaning service:`;
-            let msg = `${headerText}\n---------------------------------\n` + details.join('\n') + `\n---------------------------------\nالإجمالي الكلي: ${total} ريال\n\nالمدينة: الرياض`;
-            return { msg, total };
-        }
-
-        function updateWhatsappHref() {
-            const summary = generateTextSummary();
-            const btnLink = document.getElementById('btnWhatsappLink');
-            const phone = "966552161649";
-
-            if (summary && summary.msg) {
-                const encodedMsg = encodeURIComponent(summary.msg);
-                btnLink.href = `https://api.whatsapp.com/send?phone=${phone}&text=${encodedMsg}`;
-            } else {
-                btnLink.href = `https://api.whatsapp.com/send?phone=${phone}`;
-            }
-        }
-
-        function handleWhatsappClick(e) {
-            const summary = generateTextSummary();
-            if (!summary) {
-                e.preventDefault();
-                showToast(currentLang === 'ar' ? 'الرجاء اختيار خدمة واحدة على الأقل.' : 'Please select at least one service.', true);
-                return false;
-            }
-            // نسخ النص في الخلفية كاحتياط عند الضغط
-            copySummarySilent(summary.msg);
-            return true;
-        }
-
-        function copySummarySilent(text) {
-            const textArea = document.createElement("textarea");
-            textArea.value = text;
-            document.body.appendChild(textArea);
-            textArea.select();
-            try { document.execCommand('copy'); } catch (err) {}
-            document.body.removeChild(textArea);
-        }
-
-        function copySummary() {
-            const summary = generateTextSummary();
-            if (!summary) { 
-                showToast(currentLang === 'ar' ? 'الرجاء اختيار خدمة واحدة على الأقل.' : 'Please select at least one service.', true); 
-                return; 
-            }
-
-            copySummarySilent(summary.msg);
-            showToast(currentLang === 'ar' ? 'تم نسخ ملخص التسعير بنجاح!' : 'Summary copied successfully!');
-        }
-
-        // Initialize Calculation on page load
         calculateTotal();
     </script>
 </body>
