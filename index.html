@@ -532,7 +532,7 @@
                 `).join('');
             }
 
-            document.getElementById('subTotal').innerText = `${total} ${isAr ? 'ريال' : 'SAR'}`;
+            document.getElementById('subTotal').innerText = `${total*0.8.toFixed(2)} ${isAr ? 'ريال' : 'SAR'}`;
             document.getElementById('finalTotal').innerText = total;
 
             const alertBox = document.getElementById('minOrderAlert');
